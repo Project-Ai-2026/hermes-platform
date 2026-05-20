@@ -10,13 +10,15 @@ Exposes:
 
 import asyncio
 import httpx
+import subprocess
 import time
 import logging
 from collections import deque
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 # --- Logging setup ---
@@ -305,6 +307,198 @@ def status():
         },
         "recent_events": list(event_log)[-20:],
     }
+
+
+@app.post("/restart/{service_name}")
+async def restart_service(service_name: str):
+    if service_name not in SERVICES:
+        raise HTTPException(status_code=404, detail=f"Unknown service: {service_name}")
+    if service_name == "hermes-monitor":
+        raise HTTPException(status_code=400, detail="Cannot restart the monitor itself via API")
+
+    cmd = SERVICES[service_name]["restart_cmd"]
+    log.info(f"Restart requested for {service_name}: {cmd}")
+
+    try:
+        subprocess.Popen(
+            f"nohup bash -c '{cmd} &' > /dev/null 2>&1",
+            shell=True,
+            close_fds=True,
+        )
+        ev = {
+            "time": datetime.utcnow().isoformat(),
+            "service": service_name,
+            "event": "RESTART_REQUESTED via API",
+            "error": None,
+        }
+        event_log.append(ev)
+        return {"status": "restart_initiated", "service": service_name, "cmd": cmd}
+    except Exception as e:
+        log.error(f"Restart failed for {service_name}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+DASHBOARD_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hermes Platform Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+  header { background: #161b22; border-bottom: 1px solid #30363d; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 1.2rem; font-weight: 600; letter-spacing: .5px; }
+  #last-update { font-size: .75rem; color: #8b949e; }
+  #summary { display: flex; gap: 12px; padding: 16px 24px; }
+  .pill { padding: 6px 16px; border-radius: 20px; font-size: .8rem; font-weight: 600; }
+  .pill-green { background: #1a3a1a; color: #3fb950; border: 1px solid #3fb950; }
+  .pill-red   { background: #3a1a1a; color: #f85149; border: 1px solid #f85149; }
+  .pill-grey  { background: #21262d; color: #8b949e; border: 1px solid #30363d; }
+  #services { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; padding: 0 24px 24px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; transition: border-color .2s; }
+  .card.up    { border-left: 3px solid #3fb950; }
+  .card.down  { border-left: 3px solid #f85149; }
+  .card.degraded { border-left: 3px solid #d29922; }
+  .card.unknown  { border-left: 3px solid #8b949e; }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .svc-name { font-weight: 600; font-size: .95rem; }
+  .badge { padding: 2px 10px; border-radius: 12px; font-size: .7rem; font-weight: 700; text-transform: uppercase; }
+  .badge-up      { background: #1a3a1a; color: #3fb950; }
+  .badge-down    { background: #3a1a1a; color: #f85149; }
+  .badge-degraded{ background: #3a2a00; color: #d29922; }
+  .badge-unknown { background: #21262d; color: #8b949e; }
+  .card-meta { font-size: .75rem; color: #8b949e; line-height: 1.8; }
+  .card-meta span { color: #e6edf3; }
+  .card-error { margin-top: 8px; font-size: .75rem; color: #f85149; background: #3a1a1a; padding: 6px 8px; border-radius: 4px; word-break: break-word; }
+  .btn-restart { margin-top: 12px; width: 100%; padding: 7px; background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; font-size: .8rem; cursor: pointer; transition: background .15s; }
+  .btn-restart:hover { background: #30363d; }
+  .btn-restart:disabled { opacity: .5; cursor: not-allowed; }
+  #events { margin: 0 24px 24px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; }
+  #events h2 { font-size: .85rem; font-weight: 600; padding: 12px 16px; border-bottom: 1px solid #30363d; color: #8b949e; text-transform: uppercase; letter-spacing: .5px; }
+  #event-list { max-height: 220px; overflow-y: auto; }
+  .ev { padding: 7px 16px; font-size: .75rem; border-bottom: 1px solid #21262d; display: flex; gap: 12px; }
+  .ev:last-child { border-bottom: none; }
+  .ev-time { color: #8b949e; white-space: nowrap; }
+  .ev-svc  { color: #58a6ff; min-width: 160px; }
+  .ev-msg  { color: #e6edf3; }
+  .ev-err  { color: #f85149; }
+  #no-events { padding: 16px; font-size: .8rem; color: #8b949e; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .dot-up { background: #3fb950; box-shadow: 0 0 6px #3fb950; }
+  .dot-down { background: #f85149; box-shadow: 0 0 6px #f85149; animation: pulse 1.5s infinite; }
+  .dot-degraded { background: #d29922; }
+  .dot-unknown { background: #8b949e; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+</style>
+</head>
+<body>
+<header>
+  <h1>⬡ Hermes Platform</h1>
+  <span id="last-update">Loading...</span>
+</header>
+<div id="summary"></div>
+<div id="services"></div>
+<div id="events">
+  <h2>Recent Events</h2>
+  <div id="event-list"><div id="no-events">No events yet.</div></div>
+</div>
+
+<script>
+const BASE = 'http://127.0.0.1:8101';
+
+function badge(status) {
+  return `<span class="badge badge-${status}">${status}</span>`;
+}
+function dot(status) {
+  return `<span class="dot dot-${status}"></span>`;
+}
+function fmt(iso) {
+  if (!iso) return '—';
+  return new Date(iso + 'Z').toLocaleTimeString();
+}
+
+async function restart(name, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Restarting…';
+  try {
+    const r = await fetch(`${BASE}/restart/${name}`, {method:'POST'});
+    const d = await r.json();
+    btn.textContent = r.ok ? 'Restart sent ✓' : `Error: ${d.detail}`;
+  } catch(e) {
+    btn.textContent = 'Failed — see console';
+  }
+  setTimeout(() => { btn.disabled = false; btn.textContent = 'Restart'; }, 5000);
+}
+
+async function refresh() {
+  try {
+    const r = await fetch(`${BASE}/status`);
+    const d = await r.json();
+
+    document.getElementById('last-update').textContent =
+      'Updated ' + new Date().toLocaleTimeString();
+
+    // Summary pills
+    const s = d.summary;
+    document.getElementById('summary').innerHTML =
+      `<span class="pill pill-green">${s.up} UP</span>` +
+      (s.down > 0 ? `<span class="pill pill-red">${s.down} DOWN</span>` : '') +
+      `<span class="pill pill-grey">${s.total} Total</span>`;
+
+    // Service cards
+    const svcs = document.getElementById('services');
+    svcs.innerHTML = '';
+    for (const [name, svc] of Object.entries(d.services)) {
+      const st = svc.status;
+      const canRestart = name !== 'hermes-monitor';
+      svcs.innerHTML += `
+        <div class="card ${st}">
+          <div class="card-header">
+            <span class="svc-name">${dot(st)}${name}</span>
+            ${badge(st)}
+          </div>
+          <div class="card-meta">
+            ${svc.description}<br>
+            Latency: <span>${svc.latency_ms != null ? svc.latency_ms+'ms' : '—'}</span> &nbsp;
+            Uptime: <span>${svc.uptime_pct != null ? svc.uptime_pct+'%' : '—'}</span><br>
+            Last check: <span>${fmt(svc.last_check)}</span>
+            ${svc.last_down ? `&nbsp; Last down: <span>${fmt(svc.last_down)}</span>` : ''}
+          </div>
+          ${svc.error ? `<div class="card-error">${svc.error}</div>` : ''}
+          ${canRestart && st !== 'up' ? `<button class="btn-restart" onclick="restart('${name}',this)">Restart</button>` : ''}
+        </div>`;
+    }
+
+    // Events
+    const evList = document.getElementById('event-list');
+    if (d.recent_events && d.recent_events.length) {
+      evList.innerHTML = [...d.recent_events].reverse().map(ev =>
+        `<div class="ev">
+          <span class="ev-time">${fmt(ev.time)}</span>
+          <span class="ev-svc">${ev.service}</span>
+          <span class="ev-msg">${ev.event}</span>
+          ${ev.error ? `<span class="ev-err">${ev.error}</span>` : ''}
+        </div>`
+      ).join('');
+    } else {
+      evList.innerHTML = '<div id="no-events">No events yet.</div>';
+    }
+  } catch(e) {
+    document.getElementById('last-update').textContent = 'Connection lost — retrying…';
+  }
+}
+
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>"""
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard():
+    return HTMLResponse(content=DASHBOARD_HTML)
 
 
 @app.get("/v1/models")
