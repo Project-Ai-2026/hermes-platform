@@ -61,6 +61,12 @@ SERVICES = {
         "description": "OMEGA prompt engineering pipeline (port 8102)",
         "restart_cmd": "cd ~/Documents/Ai_Projects/hermes-prompter && source venv/bin/activate && uvicorn prompter:app --host 0.0.0.0 --port 8102",
     },
+    "hermes-devsupervisor": {
+        "url": "http://127.0.0.1:8103",
+        "health_path": "/health",
+        "description": "Dev supervisor — 6-agent dev assistant for hermes/sentinelforge/forensicai (port 8103)",
+        "restart_cmd": "cd ~/Documents/Ai_Projects/hermes-devsupervisor && source venv/bin/activate && uvicorn dev_supervisor:app --host 0.0.0.0 --port 8103",
+    },
     "open-webui": {
         "url": "http://127.0.0.1:3002",
         "health_path": "/",
@@ -219,6 +225,8 @@ def build_status_context() -> str:
         "proxy": LOG_DIR / "proxy.log",
         "supervisor": LOG_DIR / "supervisor.log",
         "monitor": LOG_DIR / "monitor.log",
+        "prompter": LOG_DIR / "prompter.log",
+        "devsupervisor": LOG_DIR / "devsupervisor.log",
     }
     lines.append("=== RECENT LOG ACTIVITY ===")
     for label, path in log_files.items():
@@ -242,12 +250,16 @@ Services in this platform:
 - hermes-proxy (port 8099): translates OpenAI requests to 1min.ai
 - hermes-supervisor (port 8100): 5-agent SOC orchestration pipeline
 - hermes-monitor (port 8101): this service — health poller + you
+- hermes-prompter (port 8102): OMEGA prompt engineering pipeline
+- hermes-devsupervisor (port 8103): 6-agent dev assistant for hermes/sentinelforge/forensicai
 - open-webui (port 3002): browser interface (Docker container: open-webui3)
 
 Open WebUI connections to register (Admin → Settings → Connections):
-  Proxy:      http://host.docker.internal:8099/v1  (key: dummy)
-  Supervisor: http://host.docker.internal:8100/v1  (key: dummy)
-  Monitor:    http://host.docker.internal:8101/v1  (key: dummy)
+  Proxy:          http://host.docker.internal:8099/v1  (key: dummy)
+  Supervisor:     http://host.docker.internal:8100/v1  (key: dummy)
+  Monitor:        http://host.docker.internal:8101/v1  (key: dummy)
+  Prompter:       http://host.docker.internal:8102/v1  (key: dummy)
+  Dev Supervisor: http://host.docker.internal:8103/v1  (key: dummy)
 
 Be concise, specific, and actionable. The operator is technical — give them exact commands, not vague advice."""
 
