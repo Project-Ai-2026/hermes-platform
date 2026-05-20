@@ -45,12 +45,14 @@ echo "=============================="
 start_service "proxy"      "hermes-stack"      "proxy"      8099
 start_service "supervisor" "hermes-supervisor" "supervisor" 8100
 start_service "monitor"    "hermes-monitor"    "monitor"    8101
+start_service "prompter"   "hermes-prompter"   "prompter"   8102
 
 echo ""
 echo "Services:"
 echo "  Proxy:      http://127.0.0.1:8099"
 echo "  Supervisor: http://127.0.0.1:8100"
 echo "  Monitor:    http://127.0.0.1:8101"
+echo "  Prompter:   http://127.0.0.1:8102"
 echo "  Open WebUI: http://localhost:3002"
 echo ""
 echo "Status:  curl http://127.0.0.1:8101/status | python3 -m json.tool"

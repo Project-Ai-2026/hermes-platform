@@ -49,6 +49,18 @@ SERVICES = {
         "description": "Multi-agent SOC supervisor (port 8100)",
         "restart_cmd": "cd ~/Documents/Ai_Projects/hermes-supervisor && source venv/bin/activate && uvicorn supervisor:app --host 0.0.0.0 --port 8100",
     },
+    "hermes-monitor": {
+        "url": "http://127.0.0.1:8101",
+        "health_path": "/health",
+        "description": "Health monitor + monitor agent (port 8101)",
+        "restart_cmd": "cd ~/Documents/Ai_Projects/hermes-monitor && source venv/bin/activate && uvicorn monitor:app --host 0.0.0.0 --port 8101",
+    },
+    "hermes-prompter": {
+        "url": "http://127.0.0.1:8102",
+        "health_path": "/health",
+        "description": "OMEGA prompt engineering pipeline (port 8102)",
+        "restart_cmd": "cd ~/Documents/Ai_Projects/hermes-prompter && source venv/bin/activate && uvicorn prompter:app --host 0.0.0.0 --port 8102",
+    },
     "open-webui": {
         "url": "http://127.0.0.1:3002",
         "health_path": "/",
