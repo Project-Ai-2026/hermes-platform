@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env/
+
+# Logs — track the directory but not the log content
+logs/*.log
+logs/*.log.*
+
+# Environment / secrets
+.env
+*.env
+.env.local
+~/.hermes/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# SQLite
+*.db
+*.db-shm
+*.db-wal
+
+# Node (multi-agent-orchestrator)
+node_modules/
+dist/
+.next/
+
+# Claude memory (local only)
+.claude/
+
+# Misc
+*.egg-info/
+.pytest_cache/
+.mypy_cache/

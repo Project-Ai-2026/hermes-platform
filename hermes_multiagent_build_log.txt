@@ -1,0 +1,494 @@
+
+Hermes + 1min.ai + Open WebUI + Multi-Agent Orchestration Build Log
+===================================================================
+
+Environment
+-----------
+OS: Ubuntu
+Primary Projects:
+- ~/Documents/Ai_Projects/hermes-stack
+- ~/Documents/Ai_Projects/hermes-supervisor
+
+Goal
+----
+Build:
+1. Hermes Agent
+2. OpenAI-compatible local proxy
+3. 1min.ai backend integration
+4. Open WebUI browser interface
+5. Multi-agent orchestration system
+6. Autonomous coding/tool agents
+
+===========================================================
+SECTION 1 — 1min.ai OpenAI-Compatible Proxy
+===========================================================
+
+Installed Python environment and FastAPI stack.
+
+Core proxy endpoint:
+- http://127.0.0.1:8099/v1/chat/completions
+
+Models endpoint:
+- http://127.0.0.1:8099/v1/models
+
+Key environment variables:
+--------------------------------
+ONEMIN_API_KEY=<redacted>
+ONEMIN_MODEL=gpt-4o-mini
+--------------------------------
+
+Final proxy architecture:
+--------------------------------
+Open WebUI
+    ↓
+OpenAI-Compatible FastAPI Proxy
+    ↓
+1min.ai
+    ↓
+GPT-4o-mini
+--------------------------------
+
+Key proxy functionality:
+- /v1/chat/completions
+- /v1/models
+- OpenAI-compatible JSON responses
+- Result extraction from:
+  data["aiRecord"]["aiRecordDetail"]["resultObject"]
+
+===========================================================
+SECTION 2 — Open WebUI
+===========================================================
+
+Docker container:
+--------------------------------
+docker run -d \
+  --name open-webui3 \
+  -p 3002:8080 \
+  --add-host=host.docker.internal:host-gateway \
+  -v open-webui:/app/backend/data \
+  --restart always \
+  ghcr.io/open-webui/open-webui:main
+--------------------------------
+
+Browser URL:
+--------------------------------
+http://localhost:3002
+--------------------------------
+
+OpenAI Connection Settings:
+--------------------------------
+Name:
+Hermes-1min
+
+API Base URL:
+http://host.docker.internal:8099/v1
+
+API Key:
+dummy
+--------------------------------
+
+===========================================================
+SECTION 3 — Hermes Supervisor
+===========================================================
+
+Supervisor service:
+--------------------------------
+http://127.0.0.1:8100
+--------------------------------
+
+Supervisor architecture:
+--------------------------------
+Open WebUI
+   ↓
+Hermes Supervisor API
+   ↓
+Specialized Agents
+   ↓
+1min.ai backend
+--------------------------------
+
+Agents implemented:
+- SOC Supervisor Agent
+- Threat Intel Agent
+- Detection Engineering Agent
+- Automation Agent
+- Report Writer Agent
+
+===========================================================
+SECTION 4 — Supervisor Startup
+===========================================================
+
+Start proxy:
+--------------------------------
+cd ~/Documents/Ai_Projects/hermes-stack
+source venv/bin/activate
+uvicorn proxy:app --host 0.0.0.0 --port 8099
+--------------------------------
+
+Start supervisor:
+--------------------------------
+cd ~/Documents/Ai_Projects/hermes-supervisor
+source venv/bin/activate
+uvicorn supervisor:app --host 0.0.0.0 --port 8100
+--------------------------------
+
+===========================================================
+SECTION 5 — Tool-Using Autonomous Agents
+===========================================================
+
+Directory structure:
+--------------------------------
+hermes-supervisor/
+├── tools/
+├── workspace/
+├── logs/
+└── supervisor.py
+--------------------------------
+
+Implemented tools:
+- list_files()
+- read_file()
+- write_file()
+- run_command()
+
+Safe workspace:
+--------------------------------
+~/Documents/Ai_Projects
+--------------------------------
+
+Allowed commands:
+- python
+- python3
+- pytest
+- ls
+- cat
+- grep
+- find
+
+===========================================================
+SECTION 6 — Multi-Agent Flow
+===========================================================
+
+Current orchestration:
+--------------------------------
+User Request
+    ↓
+SOC Supervisor Agent
+    ↓
+Threat Intel Agent
+    ↓
+Detection Engineering Agent
+    ↓
+Automation Agent
+    ↓
+Report Writer Agent
+--------------------------------
+
+===========================================================
+SECTION 7 — Example IOC Workflow
+===========================================================
+
+Input:
+--------------------------------
+Analyze IOC 8.8.8.8
+--------------------------------
+
+Agents performed:
+- Threat analysis
+- Detection recommendations
+- Telemetry guidance
+- Automation suggestions
+- Executive summary generation
+
+===========================================================
+SECTION 8 — Next Recommended Upgrades
+===========================================================
+
+Planned enhancements:
+- VirusTotal integration
+- Shodan integration
+- WHOIS lookup
+- URLHaus integration
+- MISP integration
+- Sigma generation
+- YARA generation
+- ELK/Zeek tooling
+- n8n execution
+- SentinelForge integration
+- Memory/vector database
+- Autonomous patch application
+- Coding agents with approval workflows
+
+===========================================================
+SECTION 9 — Important URLs
+===========================================================
+
+Open WebUI:
+http://localhost:3002
+
+1min.ai Proxy:
+http://127.0.0.1:8099
+
+Hermes Supervisor:
+http://127.0.0.1:8100
+
+===========================================================
+SECTION 10 — Final Architecture
+===========================================================
+
+Browser
+   ↓
+Open WebUI
+   ↓
+Hermes Supervisor
+   ↓
+Specialized Hermes Agents
+   ↓
+n8n / APIs / SentinelForge / Filesystem / Tools
+   ↓
+1min.ai Proxy
+   ↓
+GPT-4o-mini
+
+===========================================================
+SESSION 2 — 2026-05-19
+Performance, Logging, and Platform Monitoring
+===========================================================
+
+===========================================================
+SECTION 11 — Performance Improvements
+===========================================================
+
+proxy.py — switched from sync `requests` to async `httpx.AsyncClient`.
+Previously the blocking HTTP call held the FastAPI event loop, meaning
+one slow LLM request blocked all others. Now fully async.
+
+supervisor.py — Detection Engineering Agent and Automation Agent now
+run in parallel using asyncio.gather(). Both agents only depend on
+Threat Intel output, not on each other. Result: one full LLM call
+removed from the critical path (~30-40% faster end-to-end).
+
+Old pipeline (sequential):
+--------------------------------
+SOC Supervisor
+    ↓
+Threat Intel
+    ↓
+Detection Engineering
+    ↓
+Automation
+    ↓
+Report Writer
+--------------------------------
+
+New pipeline (parallel middle stage):
+--------------------------------
+SOC Supervisor
+    ↓
+Threat Intel
+    ↓
+Detection Engineering ──┐  (parallel)
+Automation Agent ───────┘
+    ↓
+Report Writer
+--------------------------------
+
+===========================================================
+SECTION 12 — Structured File Logging
+===========================================================
+
+Log directory:
+--------------------------------
+~/Documents/Ai_Projects/logs/
+--------------------------------
+
+Log files:
+- logs/proxy.log      — all proxy requests, response times, errors
+- logs/supervisor.log — per-agent timing, pipeline events, errors
+- logs/monitor.log    — health poll results, status change events
+
+Both proxy.py and supervisor.py now use Python logging with file
+handlers writing to the shared logs/ directory. Console output
+is preserved alongside file output.
+
+===========================================================
+SECTION 13 — Health Check Endpoints
+===========================================================
+
+Added GET /health to proxy.py:
+--------------------------------
+http://127.0.0.1:8099/health
+Returns: status, service name, model, api_key_set, timestamp
+--------------------------------
+
+Added GET /health to supervisor.py:
+--------------------------------
+http://127.0.0.1:8100/health
+Returns: status, service name, agent list, upstream URL, timestamp
+--------------------------------
+
+===========================================================
+SECTION 14 — Hermes Monitor Service
+===========================================================
+
+New service: hermes-monitor
+Location: ~/Documents/Ai_Projects/hermes-monitor/monitor.py
+Port: 8101
+
+Setup (one-time):
+--------------------------------
+cd ~/Documents/Ai_Projects/hermes-monitor
+bash setup.sh
+--------------------------------
+
+Start manually:
+--------------------------------
+cd ~/Documents/Ai_Projects/hermes-monitor
+source venv/bin/activate
+uvicorn monitor:app --host 0.0.0.0 --port 8101
+--------------------------------
+
+Monitor service endpoints:
+--------------------------------
+GET  /health       — own liveness check
+GET  /status       — full JSON status of all services + event log
+GET  /v1/models    — OpenAI-compatible (gives Open WebUI the green dot)
+POST /v1/chat/completions — Monitor Agent chat (LLM with live context)
+--------------------------------
+
+Services monitored (polled every 30 seconds):
+--------------------------------
+hermes-proxy      http://127.0.0.1:8099/health
+hermes-supervisor http://127.0.0.1:8100/health
+open-webui        http://127.0.0.1:3002/
+--------------------------------
+
+For each service the monitor tracks:
+- status: up / degraded / down
+- latency_ms
+- uptime_pct (since monitor start)
+- last_up / last_down timestamps
+- error message
+- rolling event log of status changes (500-entry ring buffer)
+
+Monitor Agent behavior:
+- Injected context: live status snapshot + last 30 lines of each log file
+- Calls proxy LLM (port 8099) to generate natural-language responses
+- Fallback: if LLM is unreachable, returns raw status text directly
+- System prompt includes exact restart commands for every service
+
+Example chat queries to hermes-monitor:
+- "What is the platform status?"
+- "Is anything down?"
+- "What errors happened recently?"
+- "How do I restart the supervisor?"
+
+===========================================================
+SECTION 15 — Open WebUI Green/Red Indicators
+===========================================================
+
+All three Hermes services registered as Open WebUI connections.
+Each shows a green dot when reachable, red when down.
+
+Admin Panel → Settings → Connections:
+
+Index 0: https://api.openai.com/v1       key: (none)  DISABLED
+Index 1: http://host.docker.internal:8099/v1  key: dummy   ENABLED
+Index 2: http://host.docker.internal:8100/v1  key: dummy   ENABLED
+Index 3: http://host.docker.internal:8101/v1  key: dummy   ENABLED
+
+Connection was added programmatically via:
+POST http://localhost:3002/openai/config/update
+(authenticated with admin JWT from /api/v1/auths/signin)
+
+===========================================================
+SECTION 16 — Unified Startup Script
+===========================================================
+
+Start all services with one command:
+--------------------------------
+~/Documents/Ai_Projects/start-hermes.sh
+--------------------------------
+
+Script behavior:
+- Checks each port before starting (skips if already running)
+- Launches proxy (8099), supervisor (8100), monitor (8101) in background
+- Writes output to logs/ directory
+- Prints status and useful commands on exit
+
+Stop all services:
+--------------------------------
+pkill -f 'uvicorn (proxy|supervisor|monitor)'
+--------------------------------
+
+===========================================================
+SECTION 17 — Updated Directory Structure
+===========================================================
+
+~/Documents/Ai_Projects/
+├── hermes-stack/
+│   ├── proxy.py              (updated: async httpx, /health, logging)
+│   └── venv/
+├── hermes-supervisor/
+│   ├── supervisor.py         (updated: async httpx, parallel agents, /health, logging)
+│   └── venv/
+├── hermes-monitor/           (NEW)
+│   ├── monitor.py
+│   ├── requirements.txt
+│   ├── setup.sh
+│   └── venv/
+├── logs/                     (NEW)
+│   ├── proxy.log
+│   ├── supervisor.log
+│   └── monitor.log
+└── start-hermes.sh           (NEW)
+
+===========================================================
+SECTION 18 — Updated Architecture
+===========================================================
+
+Browser
+   ↓
+Open WebUI (port 3002, Docker: open-webui3)
+   ↓
+Hermes Supervisor (port 8100)  ←──── Hermes Monitor (port 8101)
+   ↓                                        ↑
+Specialized Hermes Agents                   │ polls /health every 30s
+   ↓                                        │
+1min.ai Proxy (port 8099) ─────────────────┘
+   ↓
+GPT-4o-mini via 1min.ai
+
+Monitor also polls:
+- Open WebUI (port 3002)
+- Hermes Proxy (port 8099)
+- Hermes Supervisor (port 8100)
+
+===========================================================
+SECTION 19 — Updated Next Steps
+===========================================================
+
+Completed from Section 8 backlog:
+- (none yet — monitoring infrastructure was the focus)
+
+Still planned:
+- VirusTotal integration (real IOC data in Threat Intel Agent)
+- Shodan integration
+- WHOIS lookup
+- URLHaus integration
+- MISP integration
+- Sigma rule generation
+- YARA rule generation
+- ELK/Zeek tooling
+- n8n execution
+- SentinelForge integration
+- Memory/vector database
+- Autonomous patch application
+- Coding agents with approval workflows
+- Streaming responses (SSE) for faster perceived latency
+- Tool calling (list_files, read_file, write_file, run_command) — listed
+  in Section 5 but not yet implemented in supervisor.py
+
+===========================================================
+END OF SESSION EXPORT — SESSION 2
+===========================================================
